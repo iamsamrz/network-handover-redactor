@@ -1,0 +1,30 @@
+# Network Handover Redactor
+
+Mask selected columns in CSV inventories before sharing them for handover review.
+Matching values in the same column get the same alias across every file in a
+single run. Reviewers can compare snapshots and still see changes in fields
+such as ownership.
+
+## Quick start
+
+Requires Python 3.9 or newer and uses the standard library. Run both fictional
+snapshots together from the repository root.
+
+```sh
+python3 redactor.py examples/baseline.csv examples/proposed.csv \
+  --mask site_id --mask device_name --mask management_ip \
+  --output-dir redacted
+```
+
+Compare `redacted/baseline.csv` with `redacted/proposed.csv`. The first row has
+the same three aliases in both files, and its owner changes from Network
+Operations to Field Engineering. The second row matches across both files.
+
+Each invocation creates a fresh random key and keeps it in memory. Include all
+files you want to compare in one invocation. Matching is exact and scoped to
+the column name. Empty cells stay empty, and columns you leave out of
+`--mask` keep their original values. Use an output directory that does not
+already exist.
+
+Review exported files before sharing. Unmasked fields can still contain
+sensitive information, and repeated aliases reveal which rows share a value.

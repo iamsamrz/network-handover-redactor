@@ -1,0 +1,3 @@
+site_id,device_name,management_ip,owner
+demo-01,lab-edge-a,192.0.2.10,Network Operations
+demo-02,lab-edge-b,198.51.100.20,Field Engineering
