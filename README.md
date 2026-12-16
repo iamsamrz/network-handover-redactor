@@ -1,5 +1,7 @@
 # Network Handover Redactor
 
+[![Tests](https://github.com/iamsamrz/network-handover-redactor/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/iamsamrz/network-handover-redactor/actions/workflows/tests.yml)
+
 Mask selected columns in CSV inventories before sharing them for handover review.
 Matching values in the same column get the same alias across every file in a
 single run. Reviewers can compare snapshots and still see changes in fields
