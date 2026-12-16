@@ -45,3 +45,21 @@ Select **Enable auto-merge** while required checks are pending to queue the
 pull request for merging once it meets the requirements.
 
 GitHub automatically deletes eligible pull request branches after merging.
+
+## Changelog entries
+
+Add a short bullet under [Unreleased](CHANGELOG.md#unreleased) in the same pull
+request as any user-facing change. Describe what users will notice, such as a new
+CLI flag, a change to the CSV or JSON output, or a fix to input validation.
+Routine test refactors and formatting-only changes can skip the changelog.
+
+## Preparing a release
+
+1. Add a version heading directly below **Unreleased**. Link the version to its
+   GitHub release and put the release date in parentheses using YYYY-MM-DD.
+   Follow the [v1.1.0 entry](CHANGELOG.md#v110-2026-12-16) as a format example.
+2. Move the bullets included in the release into that section. Keep the
+   **Unreleased** heading at the top for future changes.
+3. Merge the changelog update and tag that commit with the matching version.
+   Use the versioned bullets as the GitHub release notes and verify that the
+   changelog heading links to the published release.
