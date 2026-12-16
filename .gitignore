@@ -1,2 +1,5 @@
 __pycache__/
 redacted/
+.coverage
+.coverage.*
+coverage.json
