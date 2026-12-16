@@ -41,4 +41,7 @@ Open a pull request against `main` and keep the branch up to date with
   The run includes a `coverage` artifact with the JSON report when coverage
   collection succeeds.
 
+Select **Enable auto-merge** while required checks are pending to queue the
+pull request for merging once it meets the requirements.
+
 GitHub automatically deletes eligible pull request branches after merging.
