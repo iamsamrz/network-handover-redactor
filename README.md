@@ -30,3 +30,8 @@ already exist.
 
 Review exported files before sharing. Unmasked fields can still contain
 sensitive information, and repeated aliases reveal which rows share a value.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for local tests, coverage, and the checks
+required to merge a pull request.
