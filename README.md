@@ -31,6 +31,18 @@ already exist.
 Review exported files before sharing. Unmasked fields can still contain
 sensitive information, and repeated aliases reveal which rows share a value.
 
+## Redaction report
+
+Add `--report` to the quick-start command to write `redaction-report.json`
+alongside the redacted CSVs. It lists one summary per input, in command-line
+order, with the row count and nonempty cell counts for each masked and visible
+column. Blank cells count as zero. The report omits input filenames, paths,
+raw cell values, and generated aliases.
+
+For each fictional sample, the report shows two rows, two masked cells each
+for `site_id`, `device_name`, and `management_ip`, and two visible `owner`
+cells. The ownership change remains visible in the redacted CSVs.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for local tests, coverage, and the checks

@@ -1,4 +1,5 @@
 import csv
+import json
 import re
 import subprocess
 import sys
@@ -20,12 +21,12 @@ def read_rows(path):
 
 
 class RedactorCLITests(unittest.TestCase):
-    def run_redactor(self, baseline, proposed, output):
+    def run_redactor(self, baseline, proposed, output, *options):
         return subprocess.run(
             [
                 sys.executable, str(ROOT / "redactor.py"), str(baseline), str(proposed),
                 "--mask", "site_id", "--mask", "device_name", "--mask", "management_ip",
-                "--output-dir", str(output),
+                "--output-dir", str(output), *options,
             ],
             capture_output=True,
             text=True,
@@ -39,6 +40,7 @@ class RedactorCLITests(unittest.TestCase):
             output = Path(scratch) / "redacted"
             result = self.run_redactor(baseline, proposed, output)
             self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse((output / "redaction-report.json").exists())
             before = read_rows(output / baseline.name)
             after = read_rows(output / proposed.name)
 
@@ -57,6 +59,45 @@ class RedactorCLITests(unittest.TestCase):
         self.assertEqual(before[0]["owner"], "Network Operations")
         self.assertEqual(after[0]["owner"], "Field Engineering")
         self.assertEqual(before[1], after[1])
+
+    def test_report_contains_counts_without_inventory_values(self):
+        baseline = ROOT / "examples/baseline.csv"
+        proposed = ROOT / "examples/proposed.csv"
+        with tempfile.TemporaryDirectory() as scratch:
+            output = Path(scratch) / "redacted"
+            result = self.run_redactor(baseline, proposed, output, "--report")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = (output / "redaction-report.json").read_text(encoding="utf-8")
+            before = read_rows(output / baseline.name)
+            after = read_rows(output / proposed.name)
+
+        summary = {
+            "rows": 2,
+            "masked_columns": {column: 2 for column in MASKED_COLUMNS},
+            "visible_columns": {"owner": 2},
+        }
+        self.assertEqual(json.loads(report), {"inventories": [summary, summary]})
+        for source in (baseline, proposed):
+            for row in read_rows(source):
+                for value in row.values():
+                    self.assertNotIn(value, report)
+        for column in MASKED_COLUMNS:
+            self.assertEqual(before[0][column], after[0][column])
+            self.assertNotIn(before[0][column], report)
+        self.assertEqual(before[0]["owner"], "Network Operations")
+        self.assertEqual(after[0]["owner"], "Field Engineering")
+
+    def test_report_filename_collision_fails_without_exports(self):
+        baseline = ROOT / "examples/baseline.csv"
+        with tempfile.TemporaryDirectory() as scratch:
+            directory = Path(scratch)
+            proposed = directory / "REDACTION-REPORT.JSON"
+            proposed.write_bytes(baseline.read_bytes())
+            output = directory / "redacted"
+            result = self.run_redactor(baseline, proposed, output, "--report")
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("input filenames must differ from redaction-report.json", result.stderr)
+            self.assertFalse(output.exists())
 
     def test_invalid_proposed_csv_fails_without_partial_exports(self):
         cases = {
@@ -99,10 +140,13 @@ class RedactorCLITests(unittest.TestCase):
             baseline.write_text(header + "demo-01,,192.0.2.10,Network Operations\n", encoding="utf-8")
             proposed.write_text(header + "demo-01,,192.0.2.10,Field Engineering\n", encoding="utf-8")
             output = directory / "redacted"
-            result = self.run_redactor(baseline, proposed, output)
+            result = self.run_redactor(baseline, proposed, output, "--report")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(read_rows(output / baseline.name)[0]["device_name"], "")
             self.assertEqual(read_rows(output / proposed.name)[0]["device_name"], "")
+            report = json.loads((output / "redaction-report.json").read_text(encoding="utf-8"))
+            for inventory in report["inventories"]:
+                self.assertEqual(inventory["masked_columns"]["device_name"], 0)
 
     def test_duplicate_input_filenames_fail_without_exports(self):
         baseline = ROOT / "examples/baseline.csv"
