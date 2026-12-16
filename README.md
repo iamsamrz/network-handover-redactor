@@ -7,6 +7,8 @@ Matching values in the same column get the same alias across every file in a
 single run. Reviewers can compare snapshots and still see changes in fields
 such as ownership.
 
+[Try the live Handover Redactor demo](https://www.samzemeer.com/#handover-redactor-demo) with the two fictional inventory snapshots.
+
 ## Quick start
 
 Requires Python 3.9 or newer and uses the standard library. Run both fictional
