@@ -1,6 +1,6 @@
 # Network Handover Redactor
 
-[![Tests](https://github.com/iamsamrz/network-handover-redactor/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/iamsamrz/network-handover-redactor/actions/workflows/tests.yml)
+[![Tests](https://github.com/iamsamrz/network-handover-redactor/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/iamsamrz/network-handover-redactor/actions/workflows/tests.yml) [![Latest release](https://img.shields.io/github/v/release/iamsamrz/network-handover-redactor?label=release)](https://github.com/iamsamrz/network-handover-redactor/releases/latest)
 
 Mask selected columns in CSV inventories before sharing them for handover review.
 Matching values in the same column get the same alias across every file in a
