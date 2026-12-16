@@ -5,6 +5,9 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+from redactor import write_batch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -86,6 +89,48 @@ class RedactorCLITests(unittest.TestCase):
                 self.assertIn(message, result.stderr.lower())
                 self.assertEqual(result.stdout, "")
                 self.assertFalse(output.exists())
+
+    def test_empty_sensitive_fields_stay_empty(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            directory = Path(scratch)
+            header = "site_id,device_name,management_ip,owner\n"
+            baseline = directory / "baseline.csv"
+            proposed = directory / "proposed.csv"
+            baseline.write_text(header + "demo-01,,192.0.2.10,Network Operations\n", encoding="utf-8")
+            proposed.write_text(header + "demo-01,,192.0.2.10,Field Engineering\n", encoding="utf-8")
+            output = directory / "redacted"
+            result = self.run_redactor(baseline, proposed, output)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(read_rows(output / baseline.name)[0]["device_name"], "")
+            self.assertEqual(read_rows(output / proposed.name)[0]["device_name"], "")
+
+    def test_duplicate_input_filenames_fail_without_exports(self):
+        baseline = ROOT / "examples/baseline.csv"
+        with tempfile.TemporaryDirectory() as scratch:
+            directory = Path(scratch)
+            other = directory / baseline.name
+            other.write_bytes(baseline.read_bytes())
+            output = directory / "redacted"
+            result = self.run_redactor(baseline, other, output)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("input CSVs must have distinct filenames", result.stderr)
+            self.assertFalse(output.exists())
+
+    def test_write_failure_removes_partial_batch(self):
+        original_writer = csv.writer
+
+        def writer_with_failure(handle):
+            if Path(handle.name).name == "proposed.csv":
+                raise OSError("simulated write failure")
+            return original_writer(handle)
+
+        with tempfile.TemporaryDirectory() as scratch:
+            output = Path(scratch) / "redacted"
+            inventories = [("baseline.csv", [["site_id"]]), ("proposed.csv", [["site_id"]])]
+            with patch("redactor.csv.writer", side_effect=writer_with_failure):
+                with self.assertRaisesRegex(OSError, "simulated write failure"):
+                    write_batch(output, inventories)
+            self.assertFalse(output.exists())
 
 
 if __name__ == "__main__":

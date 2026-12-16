@@ -44,6 +44,16 @@ jobs:
           path: coverage.json
           if-no-files-found: error
 
+      - name: Enforce 95% coverage minimum
+        if: matrix.python == '3.12'
+        run: |
+          coverage=$(jq -er '.totals.percent_covered | numbers' coverage.json)
+          if ! jq -en --argjson coverage "$coverage" '$coverage >= 95' >/dev/null; then
+            echo "::error::Coverage is ${coverage}%, below the 95% minimum."
+            exit 1
+          fi
+          echo "Coverage is ${coverage}%, meeting the 95% minimum."
+
   publish-coverage:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: test
