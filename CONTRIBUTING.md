@@ -40,3 +40,5 @@ Open a pull request against `main` and keep the branch up to date with
 - **`test (3.12)`** runs the suite with branch coverage and fails below 95%.
   The run includes a `coverage` artifact with the JSON report when coverage
   collection succeeds.
+
+GitHub automatically deletes eligible pull request branches after merging.
