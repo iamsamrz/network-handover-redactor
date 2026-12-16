@@ -1,0 +1,92 @@
+import csv
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+MASKED_COLUMNS = ("site_id", "device_name", "management_ip")
+
+
+def read_rows(path):
+    with path.open(encoding="utf-8", newline="") as source:
+        return list(csv.DictReader(source))
+
+
+class RedactorCLITests(unittest.TestCase):
+    def run_redactor(self, baseline, proposed, output):
+        return subprocess.run(
+            [
+                sys.executable, str(ROOT / "redactor.py"), str(baseline), str(proposed),
+                "--mask", "site_id", "--mask", "device_name", "--mask", "management_ip",
+                "--output-dir", str(output),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_masks_the_same_values_and_preserves_ownership_change(self):
+        baseline = ROOT / "examples/baseline.csv"
+        proposed = ROOT / "examples/proposed.csv"
+        with tempfile.TemporaryDirectory() as scratch:
+            output = Path(scratch) / "redacted"
+            result = self.run_redactor(baseline, proposed, output)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            before = read_rows(output / baseline.name)
+            after = read_rows(output / proposed.name)
+
+        self.assertEqual(len(before), 2)
+        self.assertEqual(len(after), 2)
+        for original, masked_before, masked_after in zip(read_rows(baseline), before, after):
+            for column in MASKED_COLUMNS:
+                with self.subTest(site=original["site_id"], column=column):
+                    alias = masked_before[column]
+                    self.assertRegex(alias, re.compile(r"^masked-[0-9a-f]{24}$"))
+                    self.assertEqual(alias, masked_after[column])
+                    self.assertNotIn(original[column], alias)
+
+        for column in MASKED_COLUMNS:
+            self.assertNotEqual(before[0][column], before[1][column])
+        self.assertEqual(before[0]["owner"], "Network Operations")
+        self.assertEqual(after[0]["owner"], "Field Engineering")
+        self.assertEqual(before[1], after[1])
+
+    def test_invalid_proposed_csv_fails_without_partial_exports(self):
+        cases = {
+            "missing column": (
+                "site_id,device_name,owner\ndemo-01,lab-edge-a,Field Engineering\n",
+                "missing columns: management_ip",
+            ),
+            "duplicate header": (
+                "site_id,device_name,management_ip,site_id\n",
+                "expected unique, nonblank column names",
+            ),
+            "short row": (
+                "site_id,device_name,management_ip,owner\ndemo-01,lab-edge-a,192.0.2.10\n",
+                "line 2 has 3 fields, expected 4",
+            ),
+            "malformed quoting": (
+                'site_id,device_name,management_ip,owner\n"demo-01,lab-edge-a,192.0.2.10,Field Engineering\n',
+                "unexpected end of data",
+            ),
+        }
+        for case, (contents, message) in cases.items():
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as scratch:
+                directory = Path(scratch)
+                proposed = directory / "invalid.csv"
+                proposed.write_text(contents, encoding="utf-8")
+                output = directory / "redacted"
+                result = self.run_redactor(ROOT / "examples/baseline.csv", proposed, output)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("redactor:", result.stderr.lower())
+                self.assertIn(message, result.stderr.lower())
+                self.assertEqual(result.stdout, "")
+                self.assertFalse(output.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
