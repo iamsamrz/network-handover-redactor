@@ -1,0 +1,66 @@
+name: Publish release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out tagged commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Extract changelog notes
+        shell: python
+        run: |
+          import os
+          import re
+          from pathlib import Path
+
+          tag = os.environ["GITHUB_REF_NAME"]
+          headings = []
+          fence = None
+
+          lines = Path("CHANGELOG.md").read_text(encoding="utf-8").splitlines()
+          for index, line in enumerate(lines):
+              marker = re.match(r" {0,3}(`{3,}|~{3,})(.*)", line)
+              if fence:
+                  if marker and marker[1].startswith(fence) and not marker[2].strip():
+                      fence = None
+                  continue
+              if marker:
+                  fence = marker[1]
+                  continue
+              heading = re.fullmatch(r" {0,3}##[ \t]+(.+?)\s*", line)
+              if heading:
+                  headings.append((index, heading[1]))
+
+          version = re.escape(tag)
+          title = re.compile(rf"(?:{version}|\[{version}\](?:\([^)]*\))?)(?:\s+\(\d{{4}}-\d{{2}}-\d{{2}}\))?")
+          matches = [
+              position for position, (_, heading) in enumerate(headings)
+              if title.fullmatch(heading)
+          ]
+          if len(matches) != 1:
+              raise SystemExit(f"Expected exactly one section for {tag} in CHANGELOG.md, found {len(matches)}.")
+
+          position = matches[0]
+          start = headings[position][0] + 1
+          end = headings[position + 1][0] if position + 1 < len(headings) else len(lines)
+          notes = "\n".join(lines[start:end]).strip("\n")
+          if not notes.strip():
+              raise SystemExit(f"The {tag} section in CHANGELOG.md is empty.")
+
+          Path("release-notes.md").write_text(notes + "\n", encoding="utf-8")
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file release-notes.md
