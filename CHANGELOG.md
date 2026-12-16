@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## [v1.2.0](https://github.com/iamsamrz/network-handover-redactor/releases/tag/v1.2.0) (2026-12-16)
+
+- Added a GitHub Actions workflow that publishes releases from version tags using the matching changelog section.
+- Added a pull request checklist for local tests, the 95% coverage minimum, and changelog entries for user-facing changes.
+- Documented auto-merge, automatic cleanup of merged branches, and how to prepare release notes.
+
 ## [v1.1.0](https://github.com/iamsamrz/network-handover-redactor/releases/tag/v1.1.0) (2026-12-16)
 
 - Added the opt-in `--report` flag. It writes `redaction-report.json` with row counts and nonempty cell counts for masked and visible columns in each input.
